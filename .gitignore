@@ -9,3 +9,4 @@ build/
 .pytest_cache/
 uv.lock
 ralph-wiggum-lnb
+confluence-docs/
