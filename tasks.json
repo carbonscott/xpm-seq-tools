@@ -28,7 +28,7 @@
         "Self-contained handoff document written"
       ],
       "priority": 1,
-      "passes": false
+      "passes": true
     },
     {
       "id": "T-002",
@@ -47,7 +47,7 @@
         "Self-contained handoff document written"
       ],
       "priority": 1,
-      "passes": false
+      "passes": true
     },
     {
       "id": "T-003",
