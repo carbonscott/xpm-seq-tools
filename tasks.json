@@ -1,16 +1,16 @@
 {
   "project": "xpm-seq-tools",
-  "description": "Standalone CLI tools that an LLM can use to help users create and validate XPM timing sequence scripts for LCLS-II. Three tools: xpm-generate (sequence generator), xpm-validate (headless simulator), xpm-ratecalc (rate calculator). See HANDOFF.md for domain context and ARCHITECTURE.md for implementation decisions.",
+  "description": "Standalone CLI tools that an LLM can use to help users create and validate XPM timing sequence scripts for LCLS-II. Three tools: xpm-generate (sequence generator), xpm-validate (headless simulator), xpm-ratecalc (rate calculator). See .lnb/artifacts/HANDOFF.md for domain context and .lnb/artifacts/ARCHITECTURE.md for implementation decisions.",
   "prerequisiteReading": [
-    "HANDOFF.md — domain context: timing system, instruction set, 910k buckets, event codes, existing workflow",
-    "ARCHITECTURE.md — implementation decisions: what we're building, vendoring plan, CLI interfaces, package structure"
+    ".lnb/artifacts/HANDOFF.md — domain context: timing system, instruction set, 910k buckets, event codes, existing workflow",
+    ".lnb/artifacts/ARCHITECTURE.md — implementation decisions: what we're building, vendoring plan, CLI interfaces, package structure"
   ],
   "remoteRepo": "/sdf/data/lcls/ds/prj/prjcwang31/results/timing-sequence/lcls2/psdaq/psdaq/",
   "stories": [
     {
       "id": "T-001",
       "title": "Vendor core modules into standalone xpm_seq package",
-      "description": "Copy 5 files from the remote lcls2 repo into a local xpm_seq/ Python package, fixing imports so they work without the full psdaq installation. This is the foundation everything else builds on. Start by reading HANDOFF.md (Sections 2, 5) for what these files do, and ARCHITECTURE.md (Section 4) for the exact file-by-file vendoring plan with import changes. Write a self-contained handoff document (e.g. docs/T-001-vendoring.md) explaining: which files were copied, what import changes were made and why, how tsdef.py's hostname detection was replaced, and how to verify the vendored modules work.",
+      "description": "Copy 5 files from the remote lcls2 repo into a local xpm_seq/ Python package, fixing imports so they work without the full psdaq installation. This is the foundation everything else builds on. Start by reading .lnb/artifacts/HANDOFF.md (Sections 2, 5) for what these files do, and .lnb/artifacts/ARCHITECTURE.md (Section 4) for the exact file-by-file vendoring plan with import changes. Write a self-contained handoff document (e.g. docs/T-001-vendoring.md) explaining: which files were copied, what import changes were made and why, how tsdef.py's hostname detection was replaced, and how to verify the vendored modules work.",
       "sourceFiles": [
         "configdb/tsdef.py — timing definitions (marker names, rates, intervals). Has socket.gethostname() UED/LCLS-II switch that must be replaced with LCLS-II hardcoded + env var override",
         "seq/seq.py — instruction class definitions (FixedRateSync, ACRateSync, Branch, ControlRequest, etc.) + preproc() and validate(). Change 'from psdaq.configdb.tsdef import *' to 'from .tsdef import *'",
@@ -33,7 +33,7 @@
     {
       "id": "T-002",
       "title": "Build headless simulator (xpm_seq/simulator.py)",
-      "description": "Extract the Engine class and simulation loop from seqplot.py (which requires PyQt5) into a standalone headless module. This is the critical missing piece — it lets us verify sequences without a GUI or hardware. Start by reading HANDOFF.md (Sections 2.3, 8) for the instruction set and constraints, and ARCHITECTURE.md (Section 5.1) for what to extract and how. Write a self-contained handoff document (e.g. docs/T-002-simulator.md) explaining: how the Engine class works (frame counter, instruction pointer, conditional counters), how the simulation loop iterates instructions, what execute() does on each instruction type, and how event code counting works.",
+      "description": "Extract the Engine class and simulation loop from seqplot.py (which requires PyQt5) into a standalone headless module. This is the critical missing piece — it lets us verify sequences without a GUI or hardware. Start by reading .lnb/artifacts/HANDOFF.md (Sections 2.3, 8) for the instruction set and constraints, and .lnb/artifacts/ARCHITECTURE.md (Section 5.1) for what to extract and how. Write a self-contained handoff document (e.g. docs/T-002-simulator.md) explaining: how the Engine class works (frame counter, instruction pointer, conditional counters), how the simulation loop iterates instructions, what execute() does on each instruction type, and how event code counting works.",
       "sourceFiles": [
         "seq/seqplot.py — Engine class (lines 21-38): simulation state (frame, request, instr, ccnt, done, returnaddr). SeqUser.execute() (lines 51-84): the simulation loop that iterates instructions and collects (frame, request) pairs. ONLY these two pieces need extraction — all PyQt5/plotting code stays behind",
         "seq/seq.py — each Instruction subclass has an execute(engine) method that advances engine state. These are already vendored in T-001"
@@ -52,7 +52,7 @@
     {
       "id": "T-003",
       "title": "Build rate calculator (xpm_seq/rates.py + xpm_seq/cli/ratecalc.py)",
-      "description": "Create a module for rate math (Hz to bucket period conversion, sub-harmonic enumeration) and a CLI wrapper. This helps the LLM reason about rate feasibility before generating sequences. Start by reading HANDOFF.md (Section 2.1) for the 910,000 bucket framework, and ARCHITECTURE.md (Sections 5.2, 6) for the module design and CLI interface. Write a self-contained handoff document (e.g. docs/T-003-ratecalc.md) explaining: the 910,000 bucket / 0.98 second framework, how base rate = 928571.43 Hz, what sub-harmonics are (divisors of 910000), and why 910000 = 2^4 * 5^4 * 7 * 13 gives exactly 100 divisors.",
+      "description": "Create a module for rate math (Hz to bucket period conversion, sub-harmonic enumeration) and a CLI wrapper. This helps the LLM reason about rate feasibility before generating sequences. Start by reading .lnb/artifacts/HANDOFF.md (Section 2.1) for the 910,000 bucket framework, and .lnb/artifacts/ARCHITECTURE.md (Sections 5.2, 6) for the module design and CLI interface. Write a self-contained handoff document (e.g. docs/T-003-ratecalc.md) explaining: the 910,000 bucket / 0.98 second framework, how base rate = 928571.43 Hz, what sub-harmonics are (divisors of 910000), and why 910000 = 2^4 * 5^4 * 7 * 13 gives exactly 100 divisors.",
       "acceptanceCriteria": [
         "xpm_seq/rates.py exists with: all_subharmonics() returning 100 divisors of 910000, hz_to_period(rate_hz), period_to_hz(period), nearest_exact(rate_hz, count)",
         "xpm_seq/cli/ratecalc.py implements CLI: xpm-ratecalc 33000 35000 [--json] [--period 28] [--list]",
@@ -67,7 +67,7 @@
     {
       "id": "T-004",
       "title": "Build generator CLI (xpm_seq/cli/generate.py)",
-      "description": "Wrap PeriodicGenerator and TrainGenerator with a CLI that outputs .py sequence scripts compatible with seqprogram.py. Start by reading HANDOFF.md (Sections 3, 4) for the current workflow and request categories, and ARCHITECTURE.md (Sections 6, 7) for CLI interface and output compatibility requirements. Write a self-contained handoff document (e.g. docs/T-004-generator.md) explaining: how the generators produce Python source strings (not objects) via self.instr list, why output must use 'from psdaq.seq.seq import *' for S3DF compatibility, the seqcodes dict format, and how --rates converts Hz to periods.",
+      "description": "Wrap PeriodicGenerator and TrainGenerator with a CLI that outputs .py sequence scripts compatible with seqprogram.py. Start by reading .lnb/artifacts/HANDOFF.md (Sections 3, 4) for the current workflow and request categories, and .lnb/artifacts/ARCHITECTURE.md (Sections 6, 7) for CLI interface and output compatibility requirements. Write a self-contained handoff document (e.g. docs/T-004-generator.md) explaining: how the generators produce Python source strings (not objects) via self.instr list, why output must use 'from psdaq.seq.seq import *' for S3DF compatibility, the seqcodes dict format, and how --rates converts Hz to periods.",
       "sourceFiles": [
         "seq/periodicgenerator.py — PeriodicGenerator class; main() at line ~218 shows the output format (prints seqcodes dict then instr list). Key args: period, start_bucket, repeat, marker, merge, resync",
         "seq/traingenerator.py — TrainGenerator class; main() shows output format. Key args: train_spacing, bunch_spacing, bunches_per_train, start_bucket, repeat",
@@ -88,7 +88,7 @@
     {
       "id": "T-005",
       "title": "Build validator CLI (xpm_seq/cli/validate.py)",
-      "description": "CLI tool that loads a sequence script, simulates it headlessly, and reports measured event code rates. Uses the simulator from T-002. Start by reading HANDOFF.md (Section 8) for constraints and gotchas, and ARCHITECTURE.md (Sections 6, 7) for the CLI interface and import replacement strategy. Write a self-contained handoff document (e.g. docs/T-005-validator.md) explaining: how scripts are loaded via exec() with import replacement, the preproc() macro expansion step, what validate() checks (counter conflicts), and the JSON output schema.",
+      "description": "CLI tool that loads a sequence script, simulates it headlessly, and reports measured event code rates. Uses the simulator from T-002. Start by reading .lnb/artifacts/HANDOFF.md (Section 8) for constraints and gotchas, and .lnb/artifacts/ARCHITECTURE.md (Sections 6, 7) for the CLI interface and import replacement strategy. Write a self-contained handoff document (e.g. docs/T-005-validator.md) explaining: how scripts are loaded via exec() with import replacement, the preproc() macro expansion step, what validate() checks (counter conflicts), and the JSON output schema.",
       "acceptanceCriteria": [
         "CLI: xpm-validate script.py [--time 0 0.98] [--engine 0] [--json]",
         "Human-readable output: table of event codes with count, rate, description",
@@ -105,7 +105,7 @@
     {
       "id": "T-006",
       "title": "Create pyproject.toml and make package installable",
-      "description": "Set up the Python package so all three CLI tools are installable via pip. Start by reading ARCHITECTURE.md (Section 3) for the package structure. Write a self-contained handoff document (e.g. docs/T-006-packaging.md) explaining: the entry point format, why numpy is the only dependency, and how to test the installation.",
+      "description": "Set up the Python package so all three CLI tools are installable via pip. Start by reading .lnb/artifacts/ARCHITECTURE.md (Section 3) for the package structure. Write a self-contained handoff document (e.g. docs/T-006-packaging.md) explaining: the entry point format, why numpy is the only dependency, and how to test the installation.",
       "acceptanceCriteria": [
         "pyproject.toml exists with project metadata, numpy dependency, Python >=3.9",
         "[project.scripts] defines xpm-generate, xpm-validate, xpm-ratecalc entry points",
@@ -118,7 +118,7 @@
     {
       "id": "T-007",
       "title": "Write golden reference tests",
-      "description": "Create a test suite using existing sequence scripts from the lcls2 repo as golden references. Start by reading HANDOFF.md (Section 11) for the testing strategy, and ARCHITECTURE.md (Section 4) for what the vendored modules should produce. Write a self-contained handoff document (e.g. docs/T-007-testing.md) explaining: which scripts serve as golden references and why, what each test type verifies (round-trip, simulation, generation, rate math), expected values for key test cases, and edge cases to cover.",
+      "description": "Create a test suite using existing sequence scripts from the lcls2 repo as golden references. Start by reading .lnb/artifacts/HANDOFF.md (Section 11) for the testing strategy, and .lnb/artifacts/ARCHITECTURE.md (Section 4) for what the vendored modules should produce. Write a self-contained handoff document (e.g. docs/T-007-testing.md) explaining: which scripts serve as golden references and why, what each test type verifies (round-trip, simulation, generation, rate math), expected values for key test cases, and edge cases to cover.",
       "sourceFiles": [
         "seq/33k_35k.py — 53 instructions, periods [28,26], LCM=364. Code 0 fires 910000/28 times, code 1 fires 910000/26 times",
         "seq/40k.py — loop-based: 22 pulse sequence repeated 40000x/sec via nested conditional branches",
@@ -141,7 +141,7 @@
     {
       "id": "T-008",
       "title": "Write CLAUDE.md for LLM tool integration",
-      "description": "Document how an LLM should use the three CLI tools during a conversation with a user. This is what makes the tools actually useful — without it, the LLM won't know how to invoke them. Start by reading HANDOFF.md (Sections 1-4) for the problem and workflow context, and ARCHITECTURE.md (Sections 1, 6) for the tool interfaces and LLM workflow. Write a self-contained handoff document (e.g. docs/T-008-llm-integration.md) explaining: what CLAUDE.md is, how LLMs read it for project context, the intended conversation workflow, and what domain knowledge the LLM needs.",
+      "description": "Document how an LLM should use the three CLI tools during a conversation with a user. This is what makes the tools actually useful — without it, the LLM won't know how to invoke them. Start by reading .lnb/artifacts/HANDOFF.md (Sections 1-4) for the problem and workflow context, and .lnb/artifacts/ARCHITECTURE.md (Sections 1, 6) for the tool interfaces and LLM workflow. Write a self-contained handoff document (e.g. docs/T-008-llm-integration.md) explaining: what CLAUDE.md is, how LLMs read it for project context, the intended conversation workflow, and what domain knowledge the LLM needs.",
       "acceptanceCriteria": [
         "CLAUDE.md in project root documents all three CLI tools with usage examples",
         "Includes JSON output schemas so the LLM can parse responses",
