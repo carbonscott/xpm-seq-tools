@@ -4,4 +4,8 @@ __pycache__/
 dist/
 build/
 .eggs/
+.venv/
+.lnb/
+.pytest_cache/
+uv.lock
 ralph-wiggum-lnb
