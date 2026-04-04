@@ -62,7 +62,7 @@
         "Self-contained handoff document written"
       ],
       "priority": 2,
-      "passes": false
+      "passes": true
     },
     {
       "id": "T-004",
