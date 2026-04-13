@@ -1,8 +1,6 @@
 """Tests for xpm_seq generators — PeriodicGenerator and TrainGenerator."""
 
-from xpm_seq.periodicgenerator import PeriodicGenerator
-from xpm_seq.traingenerator import TrainGenerator
-from xpm_seq.cli.generate import _build_script
+from xpm_seq import PeriodicGenerator, TrainGenerator, _build_script
 
 
 # --- PeriodicGenerator ---
@@ -84,11 +82,11 @@ def test_build_script_has_instrset():
 
 def test_generate_periodic_cli(tmp_path):
     """Test the CLI entry point produces a valid script file."""
-    from xpm_seq.cli.generate import main
+    from xpm_seq import main
 
     outfile = str(tmp_path / "output.py")
     main([
-        "periodic", "--periods", "28", "26",
+        "generate", "periodic", "--periods", "28", "26",
         "--start", "0", "0",
         "--descriptions", "33kHz", "35kHz",
         "--no-resync",
@@ -103,11 +101,11 @@ def test_generate_periodic_cli(tmp_path):
 
 def test_generate_train_cli(tmp_path):
     """Test the train CLI entry point."""
-    from xpm_seq.cli.generate import main
+    from xpm_seq import main
 
     outfile = str(tmp_path / "train_output.py")
     main([
-        "train",
+        "generate", "train",
         "--train-spacing", "910000",
         "--bunch-spacing", "1",
         "--bunches-per-train", "100",

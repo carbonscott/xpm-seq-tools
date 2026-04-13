@@ -4,9 +4,7 @@ import os
 
 import pytest
 
-from xpm_seq.globals import TPGSEC
-from xpm_seq.seq import preproc
-from xpm_seq.simulator import Engine, HeadlessSimulator, load_script
+from xpm_seq import Engine, HeadlessSimulator, TPGSEC, load_script, preproc
 
 GOLDEN_DIR = os.path.join(os.path.dirname(__file__), "golden")
 
@@ -120,7 +118,7 @@ def test_simulate_empty_instrset():
 
 def test_macro_expansion_large_occ():
     """Wait with occ > 4095 should expand into FixedRateSync + Branch.conditional."""
-    from xpm_seq.seq import Wait, FixedRateSync, Branch
+    from xpm_seq import Wait, FixedRateSync, Branch
     instrset = [
         Wait(marker="910kH", occ=5000),
         Branch.unconditional(0),
@@ -138,8 +136,7 @@ def test_macro_expansion_large_occ():
 
 def test_overlapping_counters_detected():
     """Overlapping conditional branches on the same counter should be caught."""
-    from xpm_seq.seq import ControlRequest, FixedRateSync, Branch
-    from xpm_seq.cli.validate import _validate_counters
+    from xpm_seq import ControlRequest, FixedRateSync, Branch, _validate_counters
 
     # Create instructions with overlapping loops on counter 0:
     # Line 0: ControlRequest

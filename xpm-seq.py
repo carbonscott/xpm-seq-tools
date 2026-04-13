@@ -680,14 +680,26 @@ class HeadlessSimulator:
         return events
 
 
+def _seq_namespace():
+    """Return a dict of all instruction classes/functions needed by sequence scripts."""
+    return {
+        name: obj for name, obj in globals().items()
+        if isinstance(obj, type) and issubclass(obj, Instruction)
+        or name in ('preproc', 'validate', 'relocate', 'decodeInstr')
+    }
+
+
 def load_script(path):
     source = open(path).read()
 
-    source = source.replace(
+    for imp in (
         'from psdaq.seq.seq import *',
         'from xpm_seq.seq import *',
-    )
+        'from xpm_seq import *',
+    ):
+        source = source.replace(imp, '')
 
+    ns = _seq_namespace()
     config = {
         'title': 'TITLE',
         'descset': None,
@@ -695,7 +707,8 @@ def load_script(path):
         'seqcodes': None,
         'repeat': False,
     }
-    exec(compile(source, path, 'exec'), {}, config)
+    config.update(ns)
+    exec(compile(source, path, 'exec'), config)
 
     instrset = config['instrset']
     seqcodes = config.get('seqcodes') or {}
@@ -1518,7 +1531,7 @@ def _validate_run(args):
 # main — unified CLI entry point
 # ============================================================
 
-def main():
+def main(argv=None):
     parser = argparse.ArgumentParser(
         prog="xpm-seq",
         description="LCLS-II XPM timing sequence CLI (ratecalc / generate / validate).",
@@ -1527,7 +1540,7 @@ def main():
     _add_ratecalc_parser(sub)
     _add_generate_parser(sub)
     _add_validate_parser(sub)
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
     return args.func(args)
 
 
