@@ -152,6 +152,94 @@
       ],
       "priority": 3,
       "passes": true
+    },
+    {
+      "id": "T-009",
+      "title": "Flatten xpm_seq package into single PEP 723 script with subcommand CLI",
+      "description": "Collapse the multi-file xpm_seq Python package into one self-contained PEP 723 script (xpm-seq.py) with a unified argparse subcommand CLI (ratecalc/generate/validate). This is a pure mechanical flatten — preserve every flag, every behavior, every byte of generated output. The old xpm_seq/ package and pyproject.toml console_scripts STAY in place during this story; deletion happens in T-010 after tests are migrated. Start by reading docs/xpm-seq-single-file-refactor-handoff.md (the full doc — Sections 4–5 are the meat, Section 7 lists gotchas). Then verify the actual import graph with `grep -rn '^from \\.' xpm_seq/` — the handoff doc's example imports use absolute form, but the real code uses relative imports. Write a self-contained handoff document docs/T-009-flatten.md explaining: the dependency-order in which modules were flattened, how the two `import *` statements (xpm_seq/seq.py:12, xpm_seq/traingenerator.py:7) were resolved, how the `from . import tsdef as ts` alias in xpm_seq/periodicgenerator.py:15 was rewritten, and how the section-header comment scheme keeps the flat file navigable.",
+      "sourceFiles": [
+        "docs/xpm-seq-single-file-refactor-handoff.md — master handoff. Sections 4 (target structure), 5 (refactor plan), 7 (gotchas) are required reading.",
+        "xpm_seq/globals.py — 6 constants (MAXSEQ, NALWSEQ, MAXDST, MAXCTL, TPGSEC, CTLBITS). No internal deps. Flatten first.",
+        "xpm_seq/tsdef.py — exports 11 dict/list constants (fixedRates, fixedRateHzToMarker, FixedIntvs, FixedIntvsDict, acRates, acRateHzToMarker, acTS, ACIntvs, ACIntvsDict, FixedFidRate, FixedToACFids). No internal deps. Flatten second.",
+        "xpm_seq/rates.py — line 8: `from .globals import TPGSEC`. Depends only on globals. Flatten third.",
+        "xpm_seq/seq.py — line 12: `from .tsdef import *`. Defines 12 Instruction subclasses (FixedRateSync, ACRateSync, Branch, CheckPoint, BeamRequest, ControlRequest, Call, Return, Macro, Wait, WaitA, plus parent Instruction class). Verified no name collisions with tsdef. After flatten: delete the import line — tsdef symbols are already in the file's namespace from the previous block.",
+        "xpm_seq/simulator.py — depends on seq (`from . import seq`). Use seq classes directly in the flat file.",
+        "xpm_seq/periodicgenerator.py — line 15: `from . import tsdef as ts`. Roughly 8 `ts.<name>` references (lines 40, 57, 66, 67 use ts.FixedIntvsDict and ts.acRates). Rewrite each ts.X to bare X inline (preferred — cleaner) or keep a local `ts = types.SimpleNamespace(...)` shim. Document the choice in docs/T-009-flatten.md.",
+        "xpm_seq/traingenerator.py — line 7: `from .globals import *`. After flatten: delete this line; globals constants are already in the namespace.",
+        "xpm_seq/cli/ratecalc.py — main(argv=None). Argparse with positional rates + --json + --period + --list. Convert main() into _add_ratecalc_parser(sub) + _ratecalc_run(args)->int.",
+        "xpm_seq/cli/generate.py — main(argv=None). Two subcommands: periodic + train. Periodic flags: --rates|--periods, --descriptions, --start, --repeat, --marker, --merge, --no-resync, -o, --json. Train flags: --train-spacing, --bunch-spacing, --bunches-per-train, --start-bucket, --charge, --repeat, --notify, --description, -o, --json. Helper _build_script(seqcodes, instr_lines) lives at line 24 — promote to a top-level helper in the flat file (test_roundtrip.py and test_generator.py both import it). CRITICAL: --json on generate writes its summary to stderr, not stdout. Preserve this.",
+        "xpm_seq/cli/validate.py — main(argv=None). Positional script + --time + --engine + --json.",
+        "tests/golden/33k_35k.py — primary regression target. After flattening, run `uv run --script xpm-seq.py generate periodic --rates 33000 35000 --descriptions 33kHz 35kHz -o /tmp/out.py` and `diff /tmp/out.py tests/golden/33k_35k.py` must be byte-identical (modulo any timestamp headers if present)."
+      ],
+      "acceptanceCriteria": [
+        "xpm-seq.py exists at repo root with PEP 723 header (`#!/usr/bin/env -S uv run --script`, `requires-python = '>=3.9'`, `dependencies = ['numpy']`)",
+        "All source modules flattened into xpm-seq.py in dependency order: globals → tsdef → rates → seq → simulator → periodicgenerator → traingenerator → cli helpers → main()",
+        "Section-header comments separate each former module (e.g. `# === rates — sub-harmonic math (was xpm_seq/rates.py) ===`)",
+        "Three subparsers wired via _add_<cmd>_parser(sub) + _<cmd>_run(args)->int helpers; main() returns args.func(args); `if __name__ == '__main__': sys.exit(main())` at bottom",
+        "All flags from current CLIs preserved verbatim (drop-in rename, no flag redesign)",
+        "`uv run --script xpm-seq.py ratecalc 120 --json` exits 0 with valid JSON",
+        "`uv run --script xpm-seq.py ratecalc --list --json` returns 100 sub-harmonics",
+        "`uv run --script xpm-seq.py generate periodic --rates 33000 35000 --descriptions 33kHz 35kHz -o /tmp/smoke.py --json` exits 0; --json summary appears on stderr (NOT stdout); /tmp/smoke.py is written",
+        "`diff /tmp/smoke.py tests/golden/33k_35k.py` is empty (or differs only in non-semantic header lines)",
+        "`uv run --script xpm-seq.py validate /tmp/smoke.py --engine 0 --json` exits 0 and reports valid: true with the expected event-code rates (~33163 Hz, ~35714 Hz)",
+        "_build_script() retained as a top-level helper in xpm-seq.py (referenced by tests in T-010)",
+        "Existing xpm_seq/ package and pyproject.toml [project.scripts] still present and unmodified — deletion is T-010's job",
+        "Self-contained handoff document at docs/T-009-flatten.md explaining flatten order, how the `import *` lines were resolved, and any name-collision audits"
+      ],
+      "priority": 4,
+      "passes": true
+    },
+    {
+      "id": "T-010",
+      "title": "Migrate tests to single-file xpm-seq.py and delete old xpm_seq package",
+      "description": "Now that xpm-seq.py is the source of truth (from T-009), migrate the existing pytest suite to import from it instead of the xpm_seq/ package, then delete the package and simplify pyproject.toml. The hyphen in `xpm-seq.py` blocks `import xpm_seq` directly, so use importlib in a new tests/conftest.py to load the file once and register it under `sys.modules['xpm_seq']`. Test files then keep using `from xpm_seq import ...` — but now the namespace is flat (no submodules like xpm_seq.rates, xpm_seq.seq). Read docs/xpm-seq-single-file-refactor-handoff.md Sections 5 (Steps 5–7), 6 (Acceptance), and 7 (Gotchas). Also read docs/T-009-flatten.md for any flatten-time decisions that affect symbol names. Before touching test_skill_problems.py (untracked, subprocess-driven), confirm with Cong how it should be migrated. Write a self-contained handoff document docs/T-010-test-migration.md explaining: the conftest.py importlib pattern, what pyproject.toml fields were removed/kept and why, how each test file's imports were rewritten, how test_skill_problems.py's subprocess calls were rewritten, and the result of the Docker clean-machine smoke test from §6.4 of the master handoff doc.",
+      "sourceFiles": [
+        "docs/xpm-seq-single-file-refactor-handoff.md — Sections 5 (Steps 5–7), 6 (Acceptance), 7 (Gotchas).",
+        "docs/T-009-flatten.md — produced by T-009; contains symbol-rename decisions that affect what test imports look like.",
+        "tests/test_rates.py — currently `from xpm_seq.rates import (...)` and `from xpm_seq.globals import TPGSEC`. After migration: `from xpm_seq import find_nearest_subharmonic, hz_to_period, period_to_hz, TPGSEC, ...` (single flat module).",
+        "tests/test_generator.py — currently imports PeriodicGenerator, TrainGenerator from submodules + _build_script from cli.generate. After migration: all from flat `xpm_seq` namespace.",
+        "tests/test_roundtrip.py — currently imports _build_script, TPGSEC, PeriodicGenerator, hz_to_period, period_to_hz, preproc, HeadlessSimulator, load_script, TrainGenerator from various submodules. After migration: all from flat namespace.",
+        "tests/test_simulator.py — currently imports TPGSEC, preproc, Engine, HeadlessSimulator, load_script. After migration: all from flat namespace.",
+        "tests/test_skill_problems.py — UNTRACKED in git (verified via `git ls-files`). Subprocess-driven test that runs `xpm-ratecalc`, `xpm-generate`, `xpm-validate` as installed binaries. After T-010 those binaries no longer exist. Rewrite each subprocess call to `uv run --script <repo>/xpm-seq.py <subcommand> ...`. CONFIRM WITH CONG before modifying or committing this file.",
+        "tests/conftest.py — DOES NOT exist yet. Create it. Use `importlib.util.spec_from_file_location('xpm_seq', Path(__file__).resolve().parent.parent / 'xpm-seq.py')` to load xpm-seq.py once, then register the resulting module in sys.modules['xpm_seq'] at collection time so plain `from xpm_seq import X` works in every test file.",
+        "pyproject.toml — current 16 lines: [build-system] setuptools, [project] (name=xpm-seq, version=0.1.0, requires-python>=3.9, dependencies=[numpy]), [project.scripts] (xpm-generate, xpm-validate, xpm-ratecalc). Target: drop [project.scripts] entirely (no installed CLIs anymore), drop [build-system] (no package to build), drop dependencies=[numpy] (numpy now comes from xpm-seq.py's PEP 723 header at runtime), keep a minimal [project] block (name + version) so `uv sync` still resolves an env for pytest, add pytest as a dev dep under [tool.uv].",
+        "xpm_seq/ — entire directory deleted at the end (`rm -rf xpm_seq/`) after all tests pass against the flat file."
+      ],
+      "acceptanceCriteria": [
+        "tests/conftest.py exists and loads xpm-seq.py via importlib exactly once, registering under sys.modules['xpm_seq']",
+        "All five test files (test_rates, test_generator, test_roundtrip, test_simulator, test_skill_problems) updated and passing",
+        "test_skill_problems.py subprocess invocations rewritten to `uv run --script xpm-seq.py <cmd>` (after confirming approach with Cong)",
+        "xpm_seq/ directory removed (`git status` shows it as deleted)",
+        "pyproject.toml stripped: no [project.scripts], no [build-system], no numpy dep; minimal [project] block retained so `uv sync` works",
+        "`uv sync && uv run pytest` exits 0 with passing-test count >= the baseline recorded at the start of T-009",
+        "Docker clean-machine smoke test from handoff §6.4 passes: `docker run --rm -v $PWD:/w -w /w ghcr.io/astral-sh/uv:latest uv run --script xpm-seq.py ratecalc 120 --json` exits 0 with valid output",
+        "End-to-end smoke (handoff §6 manual): ratecalc → generate → validate → diff against tests/golden/33k_35k.py is byte-identical (modulo timestamps)",
+        "Self-contained handoff document at docs/T-010-test-migration.md including baseline-vs-final test counts and Docker output"
+      ],
+      "priority": 4,
+      "passes": false
+    },
+    {
+      "id": "T-011",
+      "title": "Update README.md and CLAUDE.md and open the single-file-refactor PR",
+      "description": "Final cleanup: rewrite usage docs to reflect the new single-file invocation, then open the PR. Read docs/xpm-seq-single-file-refactor-handoff.md Section 8 (deliverable). The CLAUDE.md changes are subtle but critical: every JSON example, every command snippet, every workflow step must show the new `uv run --script xpm-seq.py <subcommand>` form (or `./xpm-seq.py <subcommand>` if chmod+x'd). The domain-constraint sections (910k buckets, 8 engines, 2048-instruction limit, event-code allocation) and the 'Typical Workflow' section stay verbatim — only invocation forms change. The deployment example using seqprogram.py also stays unchanged (that's a downstream tool, not ours). Write a self-contained handoff document docs/T-011-docs-and-pr.md summarizing what changed in each doc file and including the final PR URL.",
+      "sourceFiles": [
+        "docs/xpm-seq-single-file-refactor-handoff.md — Section 8 (deliverable checklist).",
+        "README.md — replace install instructions (`pip install -e .`, `uv tool install`, etc.) with the `uv run --script xpm-seq.py ...` flow plus the `chmod +x xpm-seq.py && ./xpm-seq.py ...` alternative. Replace every `xpm-ratecalc`, `xpm-generate`, `xpm-validate` invocation with `uv run --script xpm-seq.py ratecalc|generate|validate`.",
+        "CLAUDE.md — same global rename. Tool sections (### xpm-ratecalc, ### xpm-generate, ### xpm-validate) keep their JSON schemas, but every command-line example becomes `uv run --script xpm-seq.py <subcommand>`. The 'Typical Workflow' section's seqprogram.py deployment command stays unchanged. Verify CLAUDE.md still parses cleanly as a project memory file (no broken markdown).",
+        ".lnb/artifacts/HANDOFF.md and .lnb/artifacts/ARCHITECTURE.md — referenced by tasks.json `prerequisiteReading`. Spot-check whether they reference the multi-file package layout in a way that would mislead a future agent. If yes, append a short 'Post-T-011 Note' section rather than rewriting (preserves history). Do NOT modify them otherwise."
+      ],
+      "acceptanceCriteria": [
+        "README.md updated: install section + every command example uses the single-file invocation form",
+        "CLAUDE.md updated: every command example uses `uv run --script xpm-seq.py <subcommand>`; JSON schemas unchanged; domain sections unchanged; seqprogram.py example unchanged",
+        "PR opened against carbonscott/xpm-seq-tools:main from branch `single-file-refactor`",
+        "PR title: `refactor: collapse package into single PEP 723 script`",
+        "PR body includes: (a) one-line summary, (b) link or copy of docs/xpm-seq-single-file-refactor-handoff.md, (c) baseline test count (from start of T-009) vs final test count (from end of T-010), (d) Docker clean-machine smoke test output from T-010, (e) any flag inconsistencies noticed on `main` and intentionally left unfixed",
+        "@carbonscott assigned as reviewer",
+        "Self-contained handoff document at docs/T-011-docs-and-pr.md including the final PR URL"
+      ],
+      "priority": 4,
+      "passes": false
     }
   ]
 }
