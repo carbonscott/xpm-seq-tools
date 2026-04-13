@@ -1,5 +1,7 @@
 # T-011: Update README.md and CLAUDE.md and Open PR
 
+**PR:** https://github.com/carbonscott/xpm-seq-tools/pull/2
+
 ## Summary
 
 Updated all user-facing documentation to reflect the single-file `xpm-seq.py`
