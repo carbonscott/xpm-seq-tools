@@ -217,7 +217,7 @@
         "Self-contained handoff document at docs/T-010-test-migration.md including baseline-vs-final test counts and Docker output"
       ],
       "priority": 4,
-      "passes": false
+      "passes": true
     },
     {
       "id": "T-011",
@@ -239,7 +239,7 @@
         "Self-contained handoff document at docs/T-011-docs-and-pr.md including the final PR URL"
       ],
       "priority": 4,
-      "passes": false
+      "passes": true
     }
   ]
 }

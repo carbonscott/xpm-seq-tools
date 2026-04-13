@@ -1,7 +1,8 @@
 # XPM Timing Sequence Tools
 
-Three CLI tools for creating and validating XPM timing sequence scripts for LCLS-II.
-Install with `pip install -e .` from this directory.
+Single-file PEP 723 CLI for creating and validating XPM timing sequence scripts for LCLS-II.
+No install needed — run directly with `uv run --script xpm-seq.py <subcommand>`.
+Or make it executable: `chmod +x xpm-seq.py && ./xpm-seq.py <subcommand>`.
 
 ## Domain Constraints
 
@@ -16,20 +17,20 @@ Install with `pip install -e .` from this directory.
 
 ## Tools
 
-### xpm-ratecalc — Check rate feasibility
+### ratecalc — Check rate feasibility
 
 Convert Hz to bucket periods and enumerate exact sub-harmonic rates. Run this
 first to verify requested rates are achievable.
 
 ```bash
 # Look up rates
-xpm-ratecalc 33000 35000 --json
+uv run --script xpm-seq.py ratecalc 33000 35000 --json
 
 # Reverse lookup: period to Hz
-xpm-ratecalc --period 28 --json
+uv run --script xpm-seq.py ratecalc --period 28 --json
 
 # List all 100 exact sub-harmonic rates
-xpm-ratecalc --list --json
+uv run --script xpm-seq.py ratecalc --list --json
 ```
 
 JSON output for rate lookup:
@@ -58,18 +59,18 @@ JSON output for `--list`:
 }
 ```
 
-### xpm-generate — Produce sequence scripts
+### generate — Produce sequence scripts
 
 Generate `.py` sequence scripts compatible with `seqprogram.py` on S3DF.
 
 **Periodic sequences** (most common):
 ```bash
 # From Hz (auto-converts to periods)
-xpm-generate periodic --rates 33000 35000 \
+uv run --script xpm-seq.py generate periodic --rates 33000 35000 \
   --descriptions "33kHz" "35kHz" -o 33k_35k.py --json
 
 # From bucket periods directly
-xpm-generate periodic --periods 28 26 --start 0 0 \
+uv run --script xpm-seq.py generate periodic --periods 28 26 --start 0 0 \
   --descriptions "33kHz" "35kHz" -o 33k_35k.py --json
 ```
 
@@ -93,7 +94,7 @@ JSON summary (emitted to stderr):
 
 **Train (burst) sequences**:
 ```bash
-xpm-generate train --train-spacing 910000 --bunch-spacing 1 \
+uv run --script xpm-seq.py generate train --train-spacing 910000 --bunch-spacing 1 \
   --bunches-per-train 100 --description "burst" -o burst.py --json
 ```
 
@@ -102,20 +103,20 @@ Options: `--train-spacing INT` (required), `--bunch-spacing INT` (required),
 `--charge INT` (pC), `--repeat INT` (0 = no repeat), `--notify`,
 `--description STR` (required), `-o FILE`, `--json`.
 
-### xpm-validate — Simulate and verify
+### validate — Simulate and verify
 
 Load a sequence script, simulate it headlessly, and report measured event
 code rates. Use this to verify generated scripts before deployment.
 
 ```bash
 # Human-readable output
-xpm-validate 33k_35k.py
+uv run --script xpm-seq.py validate 33k_35k.py
 
 # JSON output with custom engine number
-xpm-validate 33k_35k.py --engine 4 --json
+uv run --script xpm-seq.py validate 33k_35k.py --engine 4 --json
 
 # Custom simulation window
-xpm-validate 33k_35k.py --time 0 0.98 --json
+uv run --script xpm-seq.py validate 33k_35k.py --time 0 0.98 --json
 ```
 
 Options: `script.py` (positional), `--time START STOP` (seconds, default 0 0.98),
@@ -154,16 +155,17 @@ conflicts (overlapping loops on the same counter).
 
 When a user requests timing sequences, follow this workflow:
 
-1. **Check feasibility** — Run `xpm-ratecalc` to convert requested Hz to bucket
-   periods and check if they are exact sub-harmonics. If the error percentage
-   is significant, inform the user of the actual achievable rate.
+1. **Check feasibility** — Run `uv run --script xpm-seq.py ratecalc` to convert
+   requested Hz to bucket periods and check if they are exact sub-harmonics. If
+   the error percentage is significant, inform the user of the actual achievable rate.
 
-2. **Generate script** — Run `xpm-generate` with the appropriate generator type
-   (periodic or train). Use `--json` to get the instruction count and verify it
-   stays under 2048.
+2. **Generate script** — Run `uv run --script xpm-seq.py generate` with the
+   appropriate generator type (periodic or train). Use `--json` to get the
+   instruction count and verify it stays under 2048.
 
-3. **Validate** — Run `xpm-validate` on the generated script to simulate one full
-   0.98-second cycle and confirm event code counts and rates match expectations.
+3. **Validate** — Run `uv run --script xpm-seq.py validate` on the generated script
+   to simulate one full 0.98-second cycle and confirm event code counts and rates
+   match expectations.
 
 4. **Provide deployment command** — Give the user the `seqprogram.py` command:
    ```
@@ -186,8 +188,8 @@ reassign engines without confirming with the user.
 
 - Generated scripts use `from psdaq.seq.seq import *` for S3DF compatibility
   (where `seqprogram.py` runs). The validator handles this automatically.
-- The `--json` flag on `xpm-generate` emits the summary to **stderr**, not stdout
+- The `--json` flag on `generate` emits the summary to **stderr**, not stdout
   (stdout contains the script itself or goes to the output file).
 - For rates that aren't exact sub-harmonics, the generator uses the nearest
-  integer period. Use `xpm-ratecalc` to show the user the actual rate and
-  error percentage before generating.
+  integer period. Use `ratecalc` to show the user the actual rate and error
+  percentage before generating.
