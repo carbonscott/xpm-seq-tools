@@ -1,15 +1,8 @@
-[build-system]
-requires = ["setuptools>=64"]
-build-backend = "setuptools.build_meta"
-
 [project]
 name = "xpm-seq"
 version = "0.1.0"
 description = "Standalone CLI tools for creating and validating XPM timing sequence scripts for LCLS-II"
 requires-python = ">=3.9"
-dependencies = ["numpy"]
 
-[project.scripts]
-xpm-generate = "xpm_seq.cli.generate:main"
-xpm-validate = "xpm_seq.cli.validate:main"
-xpm-ratecalc = "xpm_seq.cli.ratecalc:main"
+[tool.uv]
+dev-dependencies = ["pytest", "numpy"]

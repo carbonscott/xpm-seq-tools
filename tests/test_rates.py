@@ -2,15 +2,15 @@
 
 import math
 
-from xpm_seq.rates import (
+from xpm_seq import (
     BASE_RATE_HZ,
     FRAME_PERIOD_SEC,
+    TPGSEC,
     all_subharmonics,
     hz_to_period,
     nearest_exact,
     period_to_hz,
 )
-from xpm_seq.globals import TPGSEC
 
 
 # --- all_subharmonics ---

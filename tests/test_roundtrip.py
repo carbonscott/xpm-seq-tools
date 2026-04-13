@@ -3,13 +3,17 @@
 import os
 import tempfile
 
-from xpm_seq.cli.generate import _build_script
-from xpm_seq.globals import TPGSEC
-from xpm_seq.periodicgenerator import PeriodicGenerator
-from xpm_seq.rates import hz_to_period, period_to_hz
-from xpm_seq.seq import preproc
-from xpm_seq.simulator import HeadlessSimulator, load_script
-from xpm_seq.traingenerator import TrainGenerator
+from xpm_seq import (
+    HeadlessSimulator,
+    PeriodicGenerator,
+    TPGSEC,
+    TrainGenerator,
+    _build_script,
+    hz_to_period,
+    load_script,
+    period_to_hz,
+    preproc,
+)
 
 
 def _roundtrip_periodic(periods, starts=None):
